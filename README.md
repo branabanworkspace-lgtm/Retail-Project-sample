@@ -1,33 +1,45 @@
 # Retail-Project-sample
-# Discovery Workshop Brief: Omnichannel Retail Performance & Loyalty Model
-**Stakeholders:** VP of Merchandising, Head of Omnichannel Operations  
-**Author:** Analytics Engineering Lead  
-**Target Consumers:** Power BI / Tableau Executive Dashboards & Xavier (AI Analytics Agent)
+# Stakeholder Discovery Brief: Omnichannel Customer & Loyalty Analytics
+
+**Client / Engagement:** Cozy Retail (Omnichannel Apparel & Homeware)  
+**Stakeholders Interviewed:** VP of Omnichannel Marketing, Head of Loyalty & CRM  
+**Prepared By:** Analytics Engineering  
+**Status:** Signed Off — Ready for Data Modeling & Semantic Layer Build  
 
 ---
 
-## 1. Core Business Decisions to Support
-1. **True Category Profitability (Net of Returns & Promos):** Which product categories generate high Gross Sales but erode margin due to post-purchase return spikes or heavy discounting?
-2. **Loyalty Tier Migration Impact (Point-in-Time):** Does upgrading customers from `Standard` to `VIP` genuinely increase 90-day repeat purchase velocity, or do high-spend customers simply self-select into `VIP`?
-3. **Regional Target Attainment:** Which regions (`UK`, `EU`, `NA`) are trailing quarterly Net Revenue targets, and how much unattributed revenue is stuck in dirty/null CRM region codes?
-4. **Browse-to-Buy Conversion Thresholds:** At what weekly web session / `add_to_cart` frequency do `Standard` shoppers convert into repeat buyers?
+## 1. Executive Context & Problem Statement
+Cozy Retail operates physical stores (POS) alongside a direct-to-consumer e-commerce site and a points-based loyalty program (`Bronze`, `Silver`, `Gold`). Currently, in-store POS transactions, online orders, and loyalty point ledgers live in siloed source exports. Marketing can't link guest checkouts to loyalty profiles whilst Finance can't tell whether Gold-tier discounts are driving profitable repeat orders or simply eroding gross margin.
 
 ---
 
-## 2. Governed Metric Definitions & Semantic Guardrails (For BI & Xavier)
+## 2. Core Business Decisions to Support
+Every table, metric & dashboard view in this engagement must directly answer four commercial questions agreed during discovery:
 
-| Metric Name | Business Formula | Grain & Attribution Rule | Agent / BI Guardrail |
-| :--- | :--- | :--- | :--- |
-| **Gross Sales** | `SUM(quantity * unit_price)` for valid `order_created` events | Order line grain (`order_date`) | Must deduplicate webhook retries on `event_id` before summing. |
-| **Net Sales** | `Gross Sales - Discount Amount - Returned Amount` | **Order-Date Attribution:** Returns (`order_returned`) are netted back against the **original `order_date`**, not the `return_date`. | Prevents artificial revenue spikes in Jan followed by negative net sales in Feb. |
-| **Return Rate (%)** | `Returned Units / Gross Units Sold` | Product Category x Order Month | Exclude `cancelled_pre_shipment` items from return denominator. |
-| **VIP Revenue Share** | `Net Sales from VIP Customers / Total Net Sales` | **Point-in-Time (SCD Type 2):** Evaluated using the customer's `loyalty_tier` at `order_timestamp`. | Never join `dim_customers` on current state; historical orders must reflect historical tier. |
-| **Conversion Rate** | `Distinct Purchasing Customers / Distinct Active Web Session Customers` | Customer x Month | **Anti-Fan-Out Rule:** Never join `fct_web_sessions` directly to `fct_orders`; aggregate both to Customer-Month grain first. |
+1. **Identity Resolution Coverage:** *What percentage of anonymous in-store POS and guest e-commerce revenue can we deterministically stitch to a known customer profile using email and phone matching?*
+2. **Loyalty Margin Economics:** *Do Gold-tier perks (15% member discount + 2x point accrual) erode net merchandising margin, or do they pay for themselves via higher 90-day repeat purchase frequency?*
+3. **Omnichannel Value Multiplier:** *How much higher are Customer Lifetime Value (LTV) and Average Order Value (AOV) for stitched omnichannel shoppers (In-Store + Web) compared to single-channel shoppers?*
+4. **Retention & Churn Prevention:** *Which high-value "Champion" loyalty members have had zero purchases in the last 60 days and should be prioritized for automated win-back campaigns?*
 
 ---
 
-## 3. Known Source System Quirks Identified in Discovery
-* **POS / E-Commerce Webhooks (`pos_order_events.json`):** Payment gateway retries occasionally send duplicate `order_created` payloads with the same `event_id` up to 15 minutes apart.
-* **Cross-Month Returns (`pos_order_events.json`):** Customers have a 30-day return window; late-January purchases frequently generate return events in early February.
-* **CRM Master Data (`crm_customers.csv`):** Legacy store imports contain inconsistent region strings (`"uk"`, `"UK"`, `"United Kingdom"`, `"eu"`, and blank strings `""`).
-* **Web Clickstream (`web_clickstream.jsonl`):** Mobile app offline batching causes ~8% of sessions to arrive 24–48 hours after `event_timestamp` (`ingested_at > event_timestamp`).
+## 3. Agreed Grain & Dimensional Architecture Rules
+To support self-serve BI and **Xavier** (natural-language analytics agent) without double-counting, all models adhere to strict grain separation:
+
+* **Order Line Fact (`fct_order_lines`):** Grain = **1 row per order line item** across POS and E-commerce (`order_line_id`).
+* **Loyalty Ledger Fact (`fct_loyalty_ledger`):** Grain = **1 row per point movement** (`loyalty_event_id`: `earn`, `redeem`, `expire`, `clawback`). Never joined directly to `fct_order_lines` in flat SQL; cross-fact analysis must aggregate via conformed dimensions (`dim_customer`, `dim_date`).
+* **Unified Customer Dimension (`dim_customer`):** Grain = **1 row per resolved individual (`unified_customer_id`)**.
+* **Loyalty Tier History (`dim_customer_tier_history` — SCD Type 2):** Tracks historical tier changes (`valid_from`, `valid_to`) so orders are attributed to the loyalty tier a customer held **at the exact timestamp of purchase**.
+
+---
+
+## 4. Business Rules & Edge Cases Resolved in Discovery
+
+| Edge Case / Ambiguity | Agreed Business Rule | Verification ID in Synthetic Data |
+| :--- | :--- | :--- |
+| **Customer Identity Waterfall** | Match transactions to a `unified_customer_id` in strict priority order: (1) exact `loyalty_card_id`, (2) lowercase trimmed `email`, (3) E.164 normalized `phone`. If none match, assign `Anonymous` (`is_identified = false`). | `cust_02` (stitched via email), `cust_04` (stitched via phone), `pos_anon_*` (unmatched walk-in) |
+| **Net Merchandising Revenue** | `gross_item_sales - item_discounts - loyalty_voucher_redeemed - returned_item_value`. Excludes sales tax/VAT and shipping fees. | `ecom_ret_01` & `pos_ret_01` (negative line items) |
+| **Duplicate POS Webhooks** | POS terminals occasionally retry failed HTTP payloads with the same `order_line_id` and `occurred_at` but a later `received_at`. Deduplicate in staging keeping the earliest `received_at`. | `pos_dup_01` (received 10 mins after original) |
+| **Late-Arriving Batch Data** | End-of-month store batch syncs can arrive after midnight on the 1st/2nd of the following month. Always report revenue by `occurred_at` (transaction time), never `ingested_at`. | `pos_late_01` (`occurred_at` Jan 31, `ingested_at` Feb 2) |
+| **Mid-Month Tier Upgrades** | When a customer upgrades tier mid-month, prior orders remain attributed to their old tier; only orders occurring on or after `tier_effective_at` count toward the new tier. | `cust_06` upgrades `Silver` → `Gold` on `2026-02-15` |
+| **Dirty Region & Null Values** | Standardize inconsistent region codes (`"UK"`, `"uk"`, `"United Kingdom"` → `"UK"`; `"EU"`, `"eu"` → `"EU"`; blank/null → `"Unknown"`). | `cust_01` through `cust_20` |

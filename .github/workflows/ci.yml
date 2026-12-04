@@ -1,0 +1,37 @@
+name: Data Pipeline CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install dbt-duckdb sqlfluff sqlfluff-templater-dbt
+
+      - name: Verify synthetic data generator
+        run: python scripts/generate_retail_data.py
+
+      - name: Lint SQL models
+        run: sqlfluff lint transform/models --dialect duckdb
+
+      - name: Run dbt build and data tests
+        working-directory: transform
+        run: |
+          dbt deps
+          dbt build --target ci

@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: retail_raw
+    database: RAW
+    schema: RETAIL
+    tables:
+      - name: loyalty_profiles
+      - name: pos_transactions
+      - name: ecom_orders
+      - name: loyalty_events
+      - name: finance_targets

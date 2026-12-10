@@ -42,3 +42,11 @@ jobs:
           if [ -d "transform/models" ]; then
             dbt build --project-dir transform --profiles-dir transform
           fi
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}

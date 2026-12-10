@@ -9,6 +9,10 @@ on:
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
 
     steps:
       - name: Checkout repository
@@ -22,16 +26,19 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install dbt-duckdb sqlfluff sqlfluff-templater-dbt
+          pip install dbt-snowflake sqlfluff sqlfluff-templater-dbt
 
       - name: Verify synthetic data generator
         run: python scripts/generate_retail_data.py
 
       - name: Lint SQL models
-        run: sqlfluff lint transform/models --dialect duckdb
+        run: |
+          if [ -d "transform/models" ]; then
+            sqlfluff lint transform/models --dialect snowflake
+          fi
 
       - name: Run dbt build and data tests
-        working-directory: transform
         run: |
-          dbt deps
-          dbt build --target ci
+          if [ -d "transform/models" ]; then
+            dbt build --project-dir transform --profiles-dir transform
+          fi

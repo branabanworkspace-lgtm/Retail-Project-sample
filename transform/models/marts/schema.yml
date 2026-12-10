@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: dim_customers
+    columns:
+      - name: unified_customer_id
+        tests:
+          - unique
+          - not_null
+      - name: region
+        tests:
+          - accepted_values:
+              values: ["UK", "EU", "US", "Unknown"]
+
+  - name: fct_order_lines
+    columns:
+      - name: order_line_id
+        tests:
+          - unique
+          - not_null
+      - name: channel
+        tests:
+          - accepted_values:
+              values: ["POS", "Web"]
+      - name: tier_at_purchase
+        tests:
+          - accepted_values:
+              values: ["Bronze", "Silver", "Gold", "Anonymous"]
+
+  - name: fct_loyalty_events
+    columns:
+      - name: loyalty_event_id
+        tests:
+          - unique
+          - not_null

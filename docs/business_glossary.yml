@@ -6,12 +6,11 @@ agent_grounding_notes: >
   each fact to unified_customer_id or date_day first to prevent fan-out duplication.
 
 terms:
-
-name: unified_customer_id
-display_name: Unified Customer ID
-type: entity
-synonyms: ["customer id", "shopper id", "resolved customer", "golden record"]
-definition: >
+  - name: unified_customer_id
+    display_name: Unified Customer ID
+    type: entity
+    synonyms: ["customer id", "shopper id", "resolved customer", "golden record"]
+    definition: >
       Deterministic surrogate key representing a single shopper across In-Store POS,
       E-Commerce, and Loyalty systems. Resolved via priority waterfall:
       1) loyalty_card_id, 2) normalized email, 3) normalized phone number.
@@ -19,60 +18,60 @@ definition: >
       Anonymous walk-in POS transactions without loyalty card, email, or phone are assigned
       a non-stitchable fallback key and flagged with is_identified = false.
 
-name: net_merchandising_revenue
-display_name: Net Merchandising Revenue
-type: measure
-synonyms: ["net sales", "net revenue", "merchandise revenue", "revenue after returns"]
-definition: >
+  - name: net_merchandising_revenue
+    display_name: Net Merchandising Revenue
+    type: measure
+    synonyms: ["net sales", "net revenue", "merchandise revenue", "revenue after returns"]
+    definition: >
       Total retail sales after deducting promotional discounts, redeemed loyalty voucher
       amounts, and returned merchandise value. Excludes VAT/sales tax and shipping charges.
-formula: "SUM(gross_amount - discount_amount - loyalty_voucher_amount)"
-grain: order_line_id
-owner: Finance & COZY channel Marketing
-caveats_for_ai_agent: >
+    formula: "SUM(gross_amount - discount_amount - loyalty_voucher_amount)"
+    grain: order_line_id
+    owner: Finance & COZY channel Marketing
+    caveats_for_ai_agent: >
       Returned order lines are stored with negative gross_amount and is_return = true.
       Do not filter out is_return = true when calculating net revenue, or returns will be ignored.
 
-name: gross_margin_after_loyalty
-display_name: Gross Margin After Loyalty
-type: measure
-synonyms: ["net margin", "loyalty-adjusted margin", "merchandise margin", "profit after discounts"]
-definition: >
+  - name: gross_margin_after_loyalty
+    display_name: Gross Margin After Loyalty
+    type: measure
+    synonyms: ["net margin", "loyalty-adjusted margin", "merchandise margin", "profit after discounts"]
+    definition: >
       Net Merchandising Revenue minus Cost of Goods Sold (COGS) and the monetary liability
       cost of loyalty points issued on the transaction.
-formula: "SUM(net_merchandising_revenue - cogs_amount - loyalty_points_cost)"
-grain: order_line_id
-owner: Finance
+    formula: "SUM(net_merchandising_revenue - cogs_amount - loyalty_points_cost)"
+    grain: order_line_id
+    owner: Finance
 
-name: identity_stitch_rate
-display_name: Identity Stitch Rate
-type: ratio_metric
-synonyms: ["customer match rate", "known revenue share", "identity resolution rate", "identified sales %"]
-definition: >
+  - name: identity_stitch_rate
+    display_name: Identity Stitch Rate
+    type: ratio_metric
+    synonyms: ["customer match rate", "known revenue share", "identity resolution rate", "identified sales %"]
+    definition: >
       Percentage of total Net Merchandising Revenue that is successfully linked to an
       identified customer profile (either directly via loyalty_card_id or stitched via email/phone).
-formula: "SUM(CASE WHEN is_identified THEN net_merchandising_revenue ELSE 0 END) / NULLIF(SUM(net_merchandising_revenue), 0)"
-grain: period_or_channel
-owner: Head of Loyalty & CRM
+    formula: "SUM(CASE WHEN is_identified THEN net_merchandising_revenue ELSE 0 END) / NULLIF(SUM(net_merchandising_revenue), 0)"
+    grain: period_or_channel
+    owner: Head of Loyalty & CRM
 
-name: loyalty_burn_to_earn_ratio
-display_name: Loyalty Burn-to-Earn Ratio
-type: ratio_metric
-synonyms: ["redemption ratio", "points burn rate", "loyalty redemption rate"]
-definition: >
+  - name: loyalty_burn_to_earn_ratio
+    display_name: Loyalty Burn-to-Earn Ratio
+    type: ratio_metric
+    synonyms: ["redemption ratio", "points burn rate", "loyalty redemption rate"]
+    definition: >
       Ratio of loyalty points redeemed by customers divided by total loyalty points earned
       within the same period. Measures program engagement vs. unredeemed liability.
-formula: "SUM(points_redeemed) / NULLIF(SUM(points_earned), 0)"
-grain: loyalty_event_id
-owner: Head of Loyalty & CRM
+    formula: "SUM(points_redeemed) / NULLIF(SUM(points_earned), 0)"
+    grain: loyalty_event_id
+    owner: Head of Loyalty & CRM
 
-name: active_90d_repeat_rate
-display_name: 90-Day Repeat Purchase Rate
-type: ratio_metric
-synonyms: ["repeat purchase rate", "90-day retention", "repeat buyer share"]
-definition: >
+  - name: active_90d_repeat_rate
+    display_name: 90-Day Repeat Purchase Rate
+    type: ratio_metric
+    synonyms: ["repeat purchase rate", "90-day retention", "repeat buyer share"]
+    definition: >
       Share of identified customers who completed at least 2 non-returned orders within a
       rolling 90-day window.
-formula: "COUNT(DISTINCT CASE WHEN valid_order_count_90d >= 2 THEN unified_customer_id END) / NULLIF(COUNT(DISTINCT unified_customer_id), 0)"
-grain: unified_customer_id
-owner: VP of COZY_channel Marketing
+    formula: "COUNT(DISTINCT CASE WHEN valid_order_count_90d >= 2 THEN unified_customer_id END) / NULLIF(COUNT(DISTINCT unified_customer_id), 0)"
+    grain: unified_customer_id
+    owner: VP of COZY_channel Marketing

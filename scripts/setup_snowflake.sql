@@ -1,19 +1,19 @@
-USE ROLE ACCOUNTADMIN;
+use role accountadmin;
 
-CREATE WAREHOUSE IF NOT EXISTS RETAIL_WH
-    WAREHOUSE_SIZE = 'XSMALL'
-    AUTO_SUSPEND = 60
-    AUTO_RESUME = TRUE;
+create warehouse if not exists retail_wh
+    warehouse_size = 'xsmall'
+    auto_suspend = 60
+    auto_resume = true;
 
-CREATE DATABASE IF NOT EXISTS RAW;
-CREATE SCHEMA IF NOT EXISTS RAW.RETAIL;
+create database if not exists raw;
+create schema if not exists raw.retail;
 
-CREATE DATABASE IF NOT EXISTS ANALYTICS;
-CREATE SCHEMA IF NOT EXISTS ANALYTICS.MARTS;
+create database if not exists analytics;
+create schema if not exists analytics.marts;
 
-CREATE ROLE IF NOT EXISTS BI_READER;
-GRANT USAGE ON WAREHOUSE RETAIL_WH TO ROLE BI_READER;
-GRANT USAGE ON DATABASE ANALYTICS TO ROLE BI_READER;
-GRANT USAGE ON SCHEMA ANALYTICS.MARTS TO ROLE BI_READER;
-GRANT SELECT ON ALL TABLES IN SCHEMA ANALYTICS.MARTS TO ROLE BI_READER;
-GRANT SELECT ON FUTURE TABLES IN SCHEMA ANALYTICS.MARTS TO ROLE BI_READER;
+create role if not exists bi_reader;
+grant usage on warehouse retail_wh to role bi_reader;
+grant usage on database analytics to role bi_reader;
+grant usage on schema analytics.marts to role bi_reader;
+grant select on all tables in schema analytics.marts to role bi_reader;
+grant select on future tables in schema analytics.marts to role bi_reader;

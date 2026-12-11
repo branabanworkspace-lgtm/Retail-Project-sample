@@ -34,3 +34,5 @@ python scripts/load_to_snowflake.py
 cd transform
 dbt build
 ```
+## Dashboard Output
+![Cozy Retail Dashboard](docs/dashboard_preview.png)

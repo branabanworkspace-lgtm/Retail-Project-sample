@@ -35,8 +35,9 @@ select
     coalesce(pts.current_points_balance, 0) as current_points_balance
 from {{ ref('stg_loyalty_profiles') }} as p
 left join {{ ref('int_customer_tier_history') }} as th
-    on p.loyalty_card_id = th.loyalty_card_id
-    and th.effective_to is null
+    on
+        p.loyalty_card_id = th.loyalty_card_id
+        and th.effective_to is null
 left join order_summary as o
     on p.loyalty_card_id = o.unified_customer_id
 left join points_summary as pts
